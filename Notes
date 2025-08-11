@@ -1,0 +1,594 @@
+# Ground‑Zero → GenAI Systems: Insanely Detailed, Prerequisite‑Ordered Prep
+
+> Objective: go from nothing to “can design, ship, observe, and improve a multi‑model GenAI service” specifically aligned to Sedai’s internship focus (integrating a diverse ecosystem of generative models; scalable, efficient, reliable systems). No calendar—just exact *what to learn* in strict dependency order. Each stage lists: **What & Why → Prereqs → Learn → Do/Output → Pitfalls/Gotchas → Evidence of Mastery**.
+
+---
+
+## 0) Systems & Dev Environment Bedrock
+
+**What & Why:** Reliable shipping depends on muscle memory with the shell, git, environments, and tooling.
+
+**Prereqs:** none
+
+**Learn**
+
+* Unix shell essentials: filesystem, permissions (`chmod`, `umask`), processes (`ps`, `top`, `kill`), streams & pipes (`|`, `>`, `tee`), text tools (`grep -R`, `sed -E`, `awk`), `xargs`.
+* SSH & keys: generating keys, agent forwarding, known\_hosts hygiene.
+* Git discipline: `clone`, `branch`, `rebase -i`, conflict resolution, `stash`, signed commits (optional), PR etiquette (small, scoped, reproducible).
+* Editor/tooling: VS Code shortcuts, tasks, debug configs; format on save (Black); linting (ruff); type-check (`mypy`) basics.
+* Python envs: `pyenv` to install 3.11+; `uv` or `pipx` + `venv`; pinning with `requirements.txt` or `pyproject.toml`; semantic versioning.
+* Pre-commit hooks: `black`, `ruff`, `detect-secrets`.
+
+**Do/Output**
+
+* Create a new repo with: `pyproject.toml`, `ruff.toml`, `mypy.ini`, `.pre-commit-config.yaml`, GitHub Actions CI (lint/test).
+* Document setup in `CONTRIBUTING.md` with one‑command bootstrap (e.g., `make setup`).
+
+**Pitfalls/Gotchas**
+
+* Global Python installs conflicting with venvs; inconsistent line endings; forgetting to pin versions.
+
+**Evidence of Mastery**
+
+* You can set up a fresh workspace from zero and pass CI on the first push.
+
+---
+
+## 1) Python for High‑Throughput Services
+
+**What & Why:** GenAI integration = lots of network I/O, streaming, and strict contracts.
+
+**Prereqs:** 0
+
+**Learn**
+
+* Language features: typing (`TypedDict`, `Protocol`, `Literal`), `dataclass`, context managers (`with`), `pathlib`, `logging` (structured, JSON).
+* Async I/O: `asyncio.create_task`, cancellation, timeouts, queues/backpressure; async clients (`httpx`, `aiohttp`).
+* Resilience utilities: `tenacity` (retries w/ jitter), idempotency keys.
+* Data contracts: `pydantic` models & settings; JSON schema generation; strict/lenient parsing.
+* FastAPI:
+
+  * Path/query models, dependency injection, streaming endpoints (Server‑Sent Events & WebSocket), background tasks.
+  * Error handling: custom exception handlers with typed error envelopes.
+* Testing:
+
+  * `pytest` fixtures, parametrization, async tests; `httpx.AsyncClient` for API tests; coverage basics.
+
+**Do/Output**
+
+* Small FastAPI app with a streaming endpoint that sends chunks, includes typed request/response models, custom errors, retries for a flaky upstream, and \~20 unit/integration tests. CI runs all tests.
+
+**Pitfalls/Gotchas**
+
+* Blocking calls inside async endpoints; forgetting `await`; swallowing stack traces; unstructured logs.
+
+**Evidence of Mastery**
+
+* You can implement a rate‑limited, streaming endpoint that never blocks the event loop and emits structured logs.
+
+---
+
+## 2) Math for ML (Minimum Viable Core)
+
+**What & Why:** Just enough math to reason about training, inference, and optimization tradeoffs.
+
+**Prereqs:** 1
+
+**Learn**
+
+* Linear Algebra: vector/matrix ops, norms, dot product/cosine similarity; eigendecomp & SVD intuition (why embeddings work); projection.
+* Calculus: derivative/chain rule; Jacobian at intuition level; gradient descent recipe.
+* Probability: expectation/variance, conditional prob, Bayes rule; common distributions; the idea of concentration.
+* Optimization: SGD/Adam update rules; learning rate schedules; overfitting/regularization; bias‑variance.
+
+**Do/Output**
+
+* Implement linear regression in NumPy with gradient descent; plot loss vs epochs; show the effect of L2.
+
+**Pitfalls/Gotchas**
+
+* Confusing cosine similarity vs dot product under different normalizations; misunderstanding what regularization penalizes.
+
+**Evidence of Mastery**
+
+* You can explain why cosine similarity is common in embedding search and when L2 distance might beat it.
+
+---
+
+## 3) Classical ML Foundations
+
+**What & Why:** Understand evaluation and data hygiene before touching LLMs.
+
+**Prereqs:** 2
+
+**Learn**
+
+* Data splits: train/val/test, leakage patterns; cross‑validation.
+* Metrics: accuracy vs F1 vs ROC‑AUC; precision/recall tradeoff; calibration.
+* Regularization: L1/L2, early stopping; feature scaling; standardization vs normalization.
+* Pipelines: sklearn `Pipeline` to avoid leakage; serialization (`joblib`).
+
+**Do/Output**
+
+* Train an sklearn classifier with a clean eval script; demonstrate a data‑leak bug and fix it; show metric changes.
+
+**Pitfalls/Gotchas**
+
+* Performing scaling before the split; reporting only accuracy on imbalanced data.
+
+**Evidence of Mastery**
+
+* You can defend your metric choices and prove the pipeline is leak‑free.
+
+---
+
+## 4) Deep Learning Essentials
+
+**What & Why:** Know how NNs train so transformer behavior isn’t magical.
+
+**Prereqs:** 3
+
+**Learn**
+
+* MLPs: forward/backprop, activations (ReLU/GELU), weight init, normalization (LayerNorm/BatchNorm), dropout, gradient clipping.
+* Training loops: batching, LR schedules, early stopping, checkpointing; mixed precision basics.
+* (Optional survey): CNN/RNN to recognize references in literature.
+
+**Do/Output**
+
+* PyTorch MLP for MNIST or tabular data with a clean `Trainer` loop, tensorboard logs, gradient clipping, and LR warmup + cosine decay.
+
+**Pitfalls/Gotchas**
+
+* Forgetting to `model.eval()` at inference; nondeterminism without seeds; exploding gradients without clipping.
+
+**Evidence of Mastery**
+
+* You can sketch a minimal training loop from memory and explain why LayerNorm helps.
+
+---
+
+## 5) NLP Basics → Tokenization & Decoding
+
+**What & Why:** LLM behavior is governed by tokens and decoding choices.
+
+**Prereqs:** 4
+
+**Learn**
+
+* Tokenization: BPE/Unigram; subwords; handling OOV; token count vs byte/char length; truncation and its effects.
+* Decoding: greedy vs beam; top‑k, nucleus (top‑p), temperature; repetition penalty; length penalty; stop sequences.
+* Normalization: Unicode quirks; whitespace; detokenization pitfalls (JSON/Markdown boundaries).
+
+**Do/Output**
+
+* Run the same prompt across multiple decoding settings and compare determinism, verbosity, hallucination rate, and latency; write a 1‑page selection guide.
+
+**Pitfalls/Gotchas**
+
+* Using high temperature with wide top‑p in production flows that need determinism; exceeding context windows silently truncating critical instructions.
+
+**Evidence of Mastery**
+
+* You can choose decoding parameters tailored to a task (e.g., data extraction vs brainstorming) and justify them.
+
+---
+
+## 6) Transformer Mechanics (LLM Core)
+
+**What & Why:** To reason about memory/latency (KV cache) and accuracy tradeoffs.
+
+**Prereqs:** 5
+
+**Learn**
+
+* Self‑attention internals: Q/K/V projections, attention scores/softmax, multi‑head intuition.
+* Architectures: encoder vs decoder vs encoder‑decoder; causal masking; rotary pos encodings.
+* KV cache: how it reduces per‑token compute; memory footprint vs sequence length; cache eviction.
+* Context windows: prompt/response token budgeting; instruction placement; context stuffing vs summarization.
+* Scaling laws (high level) and context length effects.
+
+**Do/Output**
+
+* An annotated diagram that explains where KV cache lives, how it’s reused per token, and what happens when you exceed max length.
+
+**Pitfalls/Gotchas**
+
+* Assuming KV cache helps for the *first* token; ignoring memory blow‑ups with many concurrent streams.
+
+**Evidence of Mastery**
+
+* You can predict latency changes from: longer prompts, disabled KV cache, or reduced max\_new\_tokens.
+
+---
+
+## 7) Working with Models (Local & API)
+
+**What & Why:** Your job is integrating a diverse model ecosystem.
+
+**Prereqs:** 6
+
+**Learn**
+
+* Hugging Face basics: `AutoTokenizer`, `AutoModelForCausalLM`, generation configs; device placement (CPU/GPU), dtype (fp32/bf16/int8/int4), quantized loading.
+* Diffusers (survey): scheduler choice intuition; VRAM vs speed.
+* Vendor APIs: request bodies, streaming protocols, function/tool calling, structured JSON modes, rate limits, error taxonomies.
+* Embedding models: dimensions, cosine vs dot vs L2; normalization; chunk overlap implications.
+
+**Do/Output**
+
+* Build a thin model‑client abstraction that can:
+
+  1. call a local HF model **or**
+  2. call a hosted API
+     via the same interface (with timeouts/retries and typed errors). Include a feature flag to swap backends.
+
+**Pitfalls/Gotchas**
+
+* Mismatched tokenizers vs models; silent CPU fallback; mixing quantization and unsupported ops.
+
+**Evidence of Mastery**
+
+* You can toggle between local and hosted models without changing business logic.
+
+---
+
+## 8) Prompting & Tool Use (Production‑Grade)
+
+**What & Why:** Turn raw models into reliable behaviors and APIs.
+
+**Prereqs:** 7
+
+**Learn**
+
+* Prompt patterns: zero/few‑shot; delimiters; `system` vs `user` separation; self‑consistency; role priming.
+* Tool/spec design: JSON schema via `pydantic`; robust function signatures; validation/repair loop for malformed JSON.
+* Safety rails in prompts: refusal capture, escalation triggers, stop tokens.
+* Template mgmt: Jinja or simple Python templates; prompt versioning.
+
+**Do/Output**
+
+* A prompt pack with templates for: extraction, summarization, question answering, and tool‑use; a validator that enforces JSON schemas and auto‑repairs by re‑prompting with the error.
+
+**Pitfalls/Gotchas**
+
+* Hidden state from prior turns in chat modes; brittle prompts that break under slight wording changes.
+
+**Evidence of Mastery**
+
+* Your tool‑use flow never crashes on bad JSON—only degrades gracefully with a clear error object.
+
+---
+
+## 9) Retrieval‑Augmented Generation (RAG)
+
+**What & Why:** Most enterprise features are RAG‑flavored; you’ll need it.
+
+**Prereqs:** 8
+
+**Learn**
+
+* Document chunking: by tokens vs semantic; overlap size; hierarchical chunking; table/image handling basics.
+* Index choices: FAISS (Flat/IVF/HNSW), HNSW principles (efConstruction/M); recall vs latency trade‑offs.
+* Query flow: embed → ANN search → (optional) reranker → compose context → generate; citations.
+* Freshness: upserts, re‑embeds; schema versioning of embeddings; TTL strategies.
+
+**Do/Output**
+
+* Minimal RAG service:
+
+  * Ingest CLI: read files → clean → split → embed → index (FAISS local + one managed vector DB behind same interface).
+  * Query API: returns answer + sources + retrieval diagnostics (k, scores, latency, chunks used).
+
+**Pitfalls/Gotchas**
+
+* Over‑chunking (context bloat), under‑chunking (missed recall); mixing embed models between ingest and query.
+
+**Evidence of Mastery**
+
+* You can improve answer faithfulness by tuning chunking/overlap and can prove it with retrieval metrics.
+
+---
+
+## 10) Multi‑Model Orchestration & Routing
+
+**What & Why:** Sedai’s mandate = leverage many models efficiently.
+
+**Prereqs:** 9
+
+**Learn**
+
+* Policy routing: select by task type, context size, budget, latency SLOs, historical win‑rates; maintain a catalog of models with metadata.
+* Fallbacks & circuit breakers: health probes, timeout tiers, automatic demotion of flaky backends; canary new models.
+* Caching layers: prompt/result cache (Redis), embedding cache; cache key design (prompt template version, decoding params, model ID).
+* Decision logging: why this model, at this time, with these params.
+
+**Do/Output**
+
+* Router service:
+
+  * Inputs: task metadata + text.
+  * Decision: choose model + decoding params.
+  * Executes with retries/fallback and emits a decision trace (JSON).
+
+**Pitfalls/Gotchas**
+
+* Sticky routing causing hot‑spotting; cache poisoning (including unsafe prompts in keys); ignoring cost caps.
+
+**Evidence of Mastery**
+
+* You can simulate 3 backends with different latency/error profiles and show your router meets a p95 SLO while minimizing \$/request.
+
+---
+
+## 11) Inference Serving at Scale
+
+**What & Why:** Production = containers, batching, streaming, graceful degradation.
+
+**Prereqs:** 10
+
+**Learn**
+
+* Docker for CPU/GPU: multi‑stage builds, small base images, NVIDIA Container Toolkit.
+* Serving frameworks (survey): vLLM/TGI concepts: paged attention, tensor/kv parallel, throughput vs latency.
+* Concurrency: max workers, per‑worker queues, admission control; head‑of‑line blocking avoidance.
+* Networking: keep‑alive, chunked transfer; SSE/WebSocket streaming; reverse proxies.
+* Health checks: readiness vs liveness; graceful shutdown and in‑flight request draining.
+
+**Do/Output**
+
+* Containerized inference API with: streaming responses, basic batching window (even simulated), readiness/liveness probes, graceful shutdown; load‑tested locally.
+
+**Pitfalls/Gotchas**
+
+* Blocking CPU‑heavy ops in event loop; killing pods without draining; large images with cold‑start pain.
+
+**Evidence of Mastery**
+
+* Under synthetic load you can maintain p95 within target and demonstrate no dropped streams during rolling restarts.
+
+---
+
+## 12) Observability & Evals
+
+**What & Why:** You can’t improve what you can’t see.
+
+**Prereqs:** 11
+
+**Learn**
+
+* Logging: structured (JSON), correlation IDs; sanitize PII before logging.
+* Metrics: RPS, error rate, latency percentiles; LLM‑specific (input/output tokens, cache hit rate, retrieval precision/recall, hallucination flags).
+* Tracing: OpenTelemetry spans, attributes, baggage; trace propagation across services.
+* Evals: golden sets, scenario coverage, A/B tests; auto‑grading with secondary LLMs (and its failure modes); human review queues.
+
+**Do/Output**
+
+* Add OTEL tracing/metrics to router/RAG; a CLI that runs an eval set and prints a small leaderboard (variant A vs B with confidence intervals if possible).
+
+**Pitfalls/Gotchas**
+
+* Logging secrets; sampling traces so hard you lose signal; eval leakage (testing on tuned prompts).
+
+**Evidence of Mastery**
+
+* You can point to a dashboard showing p50/p95/p99, token usage, and retrieval quality—and explain anomalies.
+
+---
+
+## 13) Reliability Engineering & SRE Patterns
+
+**What & Why:** GenAI fails in idiosyncratic ways; be robust by design.
+
+**Prereqs:** 12
+
+**Learn**
+
+* Timeouts, retries with exponential backoff + jitter; idempotency keys.
+* Bulkheads & circuit breakers; request queueing; dead‑letter policies.
+* SLOs and error budgets; capacity planning basics.
+* Runbooks: symptom → check → remediate; chaos drills.
+
+**Do/Output**
+
+* Implement a circuit breaker around one flaky backend; define SLOs (e.g., p95 latency, success rate) and a short runbook; add synthetic probes.
+
+**Pitfalls/Gotchas**
+
+* Infinite retries; retry storms; ignoring idempotency when repeating tool calls.
+
+**Evidence of Mastery**
+
+* You can demonstrate that a backend outage does not breach user‑visible SLOs due to fallback and breaker behavior.
+
+---
+
+## 14) Safety, Security, Compliance Basics
+
+**What & Why:** Enterprise readiness = trust.
+
+**Prereqs:** 13
+
+**Learn**
+
+* Prompt injection & data exfiltration patterns; SSRF/tool abuse vectors when giving models tools.
+* Content moderation gates (pre/post); allow‑/deny‑list tool execution; output validation.
+* Secrets management: env vars vs managed secrets; least‑privilege IAM; audit logs.
+* PII handling: detection/redaction before indexing or prompting; differential access by role.
+
+**Do/Output**
+
+* Safety middleware in the API: PII scrub → guardrails/policy checks → tool allowlist → post‑gen moderation; emit a safety decision log.
+
+**Pitfalls/Gotchas**
+
+* Indexing raw PII; giving models unbounded tool scope; logging full prompts with secrets.
+
+**Evidence of Mastery**
+
+* Your pipeline can reject/route unsafe inputs and produce explainable safety decisions without blocking legitimate traffic.
+
+---
+
+## 15) Performance & Cost Optimization
+
+**What & Why:** Real impact = same (or better) quality for less time and money.
+
+**Prereqs:** 14
+
+**Learn**
+
+* KV cache reuse; prompt/system‑prompt dedupe; instruction compression.
+* Quantization (8‑bit/4‑bit) trade‑offs; LoRA/QLoRA finetune basics (when *not* to do it).
+* Batching windows, dynamic `max_new_tokens`, early‑exit heuristics; speculative decoding (survey level).
+* Caching economics: key design, TTLs, invalidation strategies; token cost accounting per request.
+
+**Do/Output**
+
+* Benchmark notebook: compare 2–3 models with/without KV cache, different decoding params, and caching; produce a latency/\$ table and pick task‑optimal policies.
+
+**Pitfalls/Gotchas**
+
+* Over‑aggressive quantization causing quality regressions; caching prompts that include transient context (causing stale/incorrect reuse).
+
+**Evidence of Mastery**
+
+* You can reduce p95 latency or \$/req by \~20–50% with a clear, reproducible benchmark.
+
+---
+
+## 16) Data Engineering for GenAI
+
+**What & Why:** Good data makes RAG and evals credible and maintainable.
+
+**Prereqs:** 15
+
+**Learn**
+
+* ETL basics: cleaning, deduplication, token‑aware splitting; schema versioning for embeddings.
+* Storage: S3‑style blob storage; metadata in Postgres; content hashes for idempotent upserts.
+* Updates: batch vs near‑real‑time; re‑embedding strategies; handling doc deletions.
+
+**Do/Output**
+
+* Ingestion pipeline CLI: `ingest path/` → clean/split → embed → index → record metadata; deterministic re‑runs; metrics per stage.
+
+**Pitfalls/Gotchas**
+
+* Double‑embedding the same content; drift when switching embedding models; forgetting to rebuild indices.
+
+**Evidence of Mastery**
+
+* You can re‑run ingestion deterministically and explain versioned changes in retrieval quality.
+
+---
+
+## 17) Cloud & DevOps (Just Enough to Deploy)
+
+**What & Why:** Ship the thing and keep it running.
+
+**Prereqs:** 16
+
+**Learn**
+
+* Cloud primitives (AWS‑lite or equivalent): IAM roles, VPC security groups, S3, container runtime (ECS/EKS/EC2), Secrets Manager.
+* CI/CD: build → test → container → push to registry → deploy; blue/green or rolling; rollback strategy.
+* Observability in cloud: pipe OTEL/metrics to a managed backend/dashboard.
+
+**Do/Output**
+
+* GitHub Actions workflow: build + test + docker build + push + deploy; service reads config from env/secrets; health checks wired to load balancer.
+
+**Pitfalls/Gotchas**
+
+* Building huge images; missing health checks; hard‑coding secrets.
+
+**Evidence of Mastery**
+
+* A single command or PR triggers a clean deploy; you can show logs/metrics from the running service.
+
+---
+
+## 18) Capstone: Multi‑Model GenAI Gateway (End‑to‑End)
+
+**What & Why:** Mirrors the internship mandate and demonstrates ownership.
+
+**Prereqs:** 17
+
+**Build (integrate prior outputs)**
+
+* **Gateway API** (FastAPI, streaming): endpoints `/generate`, `/embed`, `/rag/query`.
+* **Model Catalog**: YAML/JSON registry of models with metadata (context length, cost, latency, strengths), versioned.
+* **Router**: selects model & params by task + SLO budget; supports fallbacks/circuit breakers; emits decision traces.
+* **RAG Module**: pluggable backends (FAISS + one managed); chunking strategies; optional reranker; citations.
+* **Safety Middleware**: PII scrub → policy checks → tool allowlist → moderation; per‑decision logs.
+* **Caching**: prompt/result & embeddings (Redis); explicit TTL/invalidation policy.
+* **Observability**: structured logs, metrics (latency percentiles, token counts, cache hit rate), OTEL traces.
+* **Reliability**: retries with jitter, timeouts, graceful shutdown, readiness/liveness probes.
+* **Performance**: KV‑cache awareness, decoding presets per task, dynamic max tokens, benchmark suite.
+* **Docs**: architecture diagram, `README` quickstart, `RUNBOOK`, SLOs, benchmark report, and a “First‑10‑PRs in Sedai codebase” list.
+
+**Pitfalls/Gotchas**
+
+* Over‑engineering before a minimal vertical slice; mixing concerns (router making business decisions vs policy layer).
+
+**Evidence of Mastery**
+
+* You can demo: (1) a normal generation, (2) retrieval‑augmented answer with citations, (3) backend failure with automatic fallback, (4) safety block on a disallowed input, and (5) dashboard showing p50/p95/p99 + token costs.
+
+---
+
+# Quick Reference: Skill Gates
+
+* **Gate A (after Stage 1–2):** Implement a typed, tested streaming API and explain gradient descent.
+* **Gate B (after 5–6):** Explain tokenization/decoding and KV cache trade‑offs; pick decoding for a use case.
+* **Gate C (after 9–11):** Ship a containerized RAG + routing API with streaming and basic batching.
+* **Gate D (after 12–15):** Instrument, set SLOs, add safety, and reduce latency/\$ with proof.
+* **Gate E (after 18):** Own a GenAI feature end‑to‑end and propose measurable improvements.
+
+---
+
+# Appendix: Micro‑Checklists & Red‑Flags
+
+**Streaming Endpoint Checklist**
+
+* [ ] Uses `async` throughout; no blocking I/O
+* [ ] Includes heartbeat/keep‑alive when idle
+* [ ] Supports client cancellation and cleanup
+* [ ] Emits structured logs with request IDs
+
+**Router Decision Log (must include)**
+
+* [ ] Selected model + version
+* [ ] Input token count & max\_new\_tokens
+* [ ] Decoding params
+* [ ] Budget/latency constraints considered
+* [ ] Cache hit/miss outcomes
+* [ ] Fallbacks taken & reasons
+
+**RAG Quality Red‑Flags**
+
+* [ ] Low overlap → context gaps
+* [ ] Retrieval scores tightly clustered → poor discrimination
+* [ ] Embedding model switched without re‑indexing
+* [ ] No eval set for faithfulness/grounding
+
+**Safety Middleware Steps**
+
+1. Pre‑prompt PII scrub
+2. Policy/guardrails check
+3. Tool allowlist & argument validation
+4. Generation
+5. Post‑gen moderation & output validation
+
+**Benchmark Table (example columns)**
+
+* Model / Context / Decoding Preset / p50 / p95 / Tokens In/Out / \$ per 1k tokens / Cache Hit % / Quality Score
+
+---
+
+# Final Notes
+
+* Keep every **Do/Output** artifact in a single repo so you can demo quickly in week one.
+* Treat decoding presets, routing policies, and chunking strategies as **versioned configuration** you can tune without code changes.
+* When in doubt, prefer **observability first**—it turns guesses into engineering decisions.
